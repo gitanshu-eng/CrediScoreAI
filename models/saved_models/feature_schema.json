@@ -1,0 +1,185 @@
+{
+  "numerical_features": {
+    "duration_months": {
+      "min": 4.0,
+      "max": 60.0,
+      "median": 18.0
+    },
+    "credit_amount": {
+      "min": 276.0,
+      "max": 15945.0,
+      "median": 2317.0
+    },
+    "installment_rate_pct": {
+      "min": 1.0,
+      "max": 4.0,
+      "median": 3.0
+    },
+    "residence_since": {
+      "min": 1.0,
+      "max": 4.0,
+      "median": 3.0
+    },
+    "age_years": {
+      "min": 19.0,
+      "max": 75.0,
+      "median": 33.0
+    },
+    "existing_credits": {
+      "min": 1.0,
+      "max": 4.0,
+      "median": 1.0
+    },
+    "num_dependents": {
+      "min": 1.0,
+      "max": 2.0,
+      "median": 1.0
+    }
+  },
+  "categorical_features": {
+    "checking_status": [
+      "0 to < 200 DM",
+      "< 0 DM",
+      ">= 200 DM / salary assignment",
+      "No checking account"
+    ],
+    "credit_history": [
+      "All credits at this bank paid duly",
+      "Critical account / other credits existing",
+      "Delay in paying off in the past",
+      "Existing credits paid duly till now",
+      "No credits taken / all paid duly"
+    ],
+    "purpose": [
+      "Business",
+      "Car (new)",
+      "Car (used)",
+      "Domestic appliances",
+      "Education",
+      "Furniture / equipment",
+      "Others",
+      "Radio / television",
+      "Repairs",
+      "Retraining"
+    ],
+    "savings_status": [
+      "100 to < 500 DM",
+      "500 to < 1000 DM",
+      "< 100 DM",
+      ">= 1000 DM",
+      "Unknown / no savings account"
+    ],
+    "employment_since": [
+      "1 to < 4 years",
+      "4 to < 7 years",
+      "< 1 year",
+      ">= 7 years",
+      "Unemployed"
+    ],
+    "personal_status": [
+      "Female: divorced/separated/married",
+      "Male: divorced/separated",
+      "Male: married/widowed",
+      "Male: single"
+    ],
+    "other_debtors": [
+      "Co-applicant",
+      "Guarantor",
+      "None"
+    ],
+    "property_magnitude": [
+      "Building society savings / life insurance",
+      "Car or other",
+      "Real estate",
+      "Unknown / no property"
+    ],
+    "other_installment_plans": [
+      "Bank",
+      "None",
+      "Stores"
+    ],
+    "housing": [
+      "For free",
+      "Own",
+      "Rent"
+    ],
+    "job": [
+      "Management / self-employed / highly qualified",
+      "Skilled employee / official",
+      "Unemployed / unskilled - non-resident",
+      "Unskilled - resident"
+    ],
+    "own_telephone": [
+      "None",
+      "Yes, registered"
+    ],
+    "foreign_worker": [
+      "No",
+      "Yes"
+    ]
+  },
+  "transformed_feature_count": 61,
+  "transformed_feature_names": [
+    "duration_months",
+    "credit_amount",
+    "installment_rate_pct",
+    "residence_since",
+    "age_years",
+    "existing_credits",
+    "num_dependents",
+    "checking_status_0 to < 200 DM",
+    "checking_status_< 0 DM",
+    "checking_status_>= 200 DM / salary assignment",
+    "checking_status_No checking account",
+    "credit_history_All credits at this bank paid duly",
+    "credit_history_Critical account / other credits existing",
+    "credit_history_Delay in paying off in the past",
+    "credit_history_Existing credits paid duly till now",
+    "credit_history_No credits taken / all paid duly",
+    "purpose_Business",
+    "purpose_Car (new)",
+    "purpose_Car (used)",
+    "purpose_Domestic appliances",
+    "purpose_Education",
+    "purpose_Furniture / equipment",
+    "purpose_Others",
+    "purpose_Radio / television",
+    "purpose_Repairs",
+    "purpose_Retraining",
+    "savings_status_100 to < 500 DM",
+    "savings_status_500 to < 1000 DM",
+    "savings_status_< 100 DM",
+    "savings_status_>= 1000 DM",
+    "savings_status_Unknown / no savings account",
+    "employment_since_1 to < 4 years",
+    "employment_since_4 to < 7 years",
+    "employment_since_< 1 year",
+    "employment_since_>= 7 years",
+    "employment_since_Unemployed",
+    "personal_status_Female: divorced/separated/married",
+    "personal_status_Male: divorced/separated",
+    "personal_status_Male: married/widowed",
+    "personal_status_Male: single",
+    "other_debtors_Co-applicant",
+    "other_debtors_Guarantor",
+    "other_debtors_None",
+    "property_magnitude_Building society savings / life insurance",
+    "property_magnitude_Car or other",
+    "property_magnitude_Real estate",
+    "property_magnitude_Unknown / no property",
+    "other_installment_plans_Bank",
+    "other_installment_plans_None",
+    "other_installment_plans_Stores",
+    "housing_For free",
+    "housing_Own",
+    "housing_Rent",
+    "job_Management / self-employed / highly qualified",
+    "job_Skilled employee / official",
+    "job_Unemployed / unskilled - non-resident",
+    "job_Unskilled - resident",
+    "own_telephone_None",
+    "own_telephone_Yes, registered",
+    "foreign_worker_No",
+    "foreign_worker_Yes"
+  ]
+}

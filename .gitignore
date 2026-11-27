@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+venv/
+.venv/
+.env
+database/*.db
+reports/applicant_reports/*.pdf
+.DS_Store
