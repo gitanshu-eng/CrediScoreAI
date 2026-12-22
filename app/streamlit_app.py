@@ -37,8 +37,31 @@ st.set_page_config(
 
 @st.cache_resource
 def load_resources():
-    predictor = CreditRiskPredictor(MODELS_DIR)
     X_train = pd.read_csv(TRAIN_CSV_PATH, keep_default_na=False)
+    y_train = pd.read_csv(os.path.join(PROJECT_ROOT, 'dataset/processed/y_train.csv'))['risk_target']
+
+    # Verify saved models match the server's scikit-learn version; re-fit in ~1s if mismatched
+    try:
+        for fname in MODEL_REGISTRY.values():
+            joblib.load(os.path.join(MODELS_DIR, fname))
+    except Exception:
+        from sklearn.pipeline import Pipeline
+        from sklearn.linear_model import LogisticRegression
+        from sklearn.tree import DecisionTreeClassifier
+        from sklearn.ensemble import RandomForestClassifier
+        from src.preprocessing import build_preprocessor
+
+        clfs = {
+            'logistic_regression.joblib': LogisticRegression(C=0.5, class_weight='balanced', max_iter=1000, random_state=42),
+            'decision_tree.joblib': DecisionTreeClassifier(max_depth=5, min_samples_leaf=10, class_weight='balanced', random_state=42),
+            'random_forest.joblib': RandomForestClassifier(n_estimators=200, max_depth=8, min_samples_leaf=5, class_weight='balanced', random_state=42, n_jobs=-1),
+        }
+        for fname, clf in clfs.items():
+            pipe = Pipeline([('preprocessor', build_preprocessor(True)), ('classifier', clf)])
+            pipe.fit(X_train, y_train)
+            joblib.dump(pipe, os.path.join(MODELS_DIR, fname))
+
+    predictor = CreditRiskPredictor(MODELS_DIR)
     explainers = {}
     for m_name, fname in MODEL_REGISTRY.items():
         pipe = joblib.load(os.path.join(MODELS_DIR, fname))
