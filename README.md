@@ -1,5 +1,12 @@
 # CrediScore AI — Credit Risk Classification & Explainability Prototype
 
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Streamlit%20Cloud-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://crediscore-ai.streamlit.app/)
+[![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-ML-F7931E?style=for-the-badge&logo=scikit-learn&logoColor=white)](https://scikit-learn.org/)
+
+**Live Application:** https://crediscore-ai.streamlit.app/
+
+
 **CrediScore AI** is an educational Machine Learning prototype developed for the **CodeAlpha Machine Learning Internship (Task 1 — Credit Scoring Model)**. It evaluates applicant profiles using multiple classification models, outputs an interpretable **0-100 Prototype Risk Score**, explains predictions with **SHAP**, logs predictions in **SQLite**, and exports applicant-level **PDF Risk Assessment Reports** via **Streamlit**.
 
 > **Disclaimer:** This is an educational ML prototype trained on historical public data (UCI Statlog German Credit Dataset, 1994). It is **not** a real-world credit score and must **not** be used for automated lending decisions.
