@@ -1,45 +1,102 @@
-# CrediScore AI — Credit Risk Classification & Explainability Prototype
+# 🏦 CrediScore AI — Credit Risk Classification & Explainability Prototype
 
 [![Live Demo](https://img.shields.io/badge/Live%20Demo-Streamlit%20Cloud-FF4B4B?style=for-the-badge&logo=streamlit&logoColor=white)](https://crediscore-ai.streamlit.app/)
-[![Python](https://img.shields.io/badge/Python-3.12-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
+[![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
 [![Scikit-Learn](https://img.shields.io/badge/Scikit--Learn-ML-F7931E?style=for-the-badge&logo=scikit-learn&logoColor=white)](https://scikit-learn.org/)
+[![SHAP](https://img.shields.io/badge/Explainable%20AI-SHAP-6B46C1?style=for-the-badge)](https://shap.readthedocs.io/)
 
-**Live Application:** https://crediscore-ai.streamlit.app/
+**Live Application:** [https://crediscore-ai.streamlit.app/](https://crediscore-ai.streamlit.app/)
 
+**CrediScore AI** is an end-to-end, explainable Machine Learning web application developed for the **CodeAlpha Machine Learning Internship (Task 1 — Credit Scoring Model)**. It evaluates loan applicant financial profiles across multiple classification models, computes an interpretable **0–100 Prototype Risk Score**, explains every individual prediction using **SHAP (Explainable AI)**, logs assessments in **SQLite**, and exports applicant-level **PDF Loan Risk Assessment Reports** via **Streamlit**.
 
-**CrediScore AI** is an educational Machine Learning prototype developed for the **CodeAlpha Machine Learning Internship (Task 1 — Credit Scoring Model)**. It evaluates applicant profiles using multiple classification models, outputs an interpretable **0-100 Prototype Risk Score**, explains predictions with **SHAP**, logs predictions in **SQLite**, and exports applicant-level **PDF Risk Assessment Reports** via **Streamlit**.
+> **⚠️ Educational Prototype Disclaimer:** CrediScore AI is an educational Machine Learning prototype trained on the historical public **UCI Statlog (German Credit Data, 1994)** dataset. It is **not** a real-world credit bureau score (e.g., FICO/CIBIL) and must **not** be used for automated lending decisions.
 
-> **Disclaimer:** This is an educational ML prototype trained on historical public data (UCI Statlog German Credit Dataset, 1994). It is **not** a real-world credit score and must **not** be used for automated lending decisions.
+---
 
-## Key Features (All 10 Implemented)
-1. **Applicant Information Form** — Structured Streamlit form aligned with all 20 dataset features.
-2. **Credit Risk Prediction** — Classifies applicants into `Good Credit Risk (0)` or `Bad Credit Risk (1)`.
-3. **Prototype Risk Score (0-100)** — Lower = lower estimated risk; higher = higher estimated risk (from uncalibrated model probabilities).
-4. **Risk Category Classification** — Documented thresholds: Low (`< 35.0`), Medium (`35.0 - 64.9`), High (`>= 65.0`).
-5. **Multiple ML Model Comparison** — Logistic Regression, Random Forest, and Decision Tree.
-6. **Prediction Explainability (XAI)** — Global feature importance and local SHAP explanations.
-7. **Loan Risk Assessment Report** — Applicant summary, risk score, category, model used, and top SHAP factors.
-8. **Analytics Dashboard** — Dataset statistics, target balance, model metrics, and prediction stats.
-9. **Prediction History (SQLite)** — Stores timestamps, inputs, risk scores, categories, and models used.
-10. **PDF Export (ReportLab)** — Downloadable applicant-level credit risk assessment report.
+## 📌 Project Overview & Architecture
 
-## Model Evaluation Results (Unseen Test Set, n = 200)
-| Model | Accuracy | Precision (Bad) | Recall (Bad) | F1-Score | ROC-AUC | FN | FP |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Logistic Regression (Default)** | **0.7500** | **0.5581** | **0.8000** | **0.6575** | **0.8085** | **12** | **38** |
-| **Random Forest** | 0.7400 | 0.5541 | 0.6833 | 0.6119 | 0.7954 | 19 | 33 |
-| **Decision Tree** | 0.5850 | 0.3945 | 0.7167 | 0.5089 | 0.6365 | 17 | 66 |
+Most credit scoring tutorials stop at printing an accuracy score in a notebook. **CrediScore AI** is engineered as a complete, modular ML system covering the full lifecycle:
 
-**Model Selection:** Logistic Regression outperformed both tree models across every metric on unseen data, catching 48/60 Bad Risk applicants (only 12 False Negatives) with lower overfitting.
+1. **Leak-Free Preprocessing (`src/preprocessing.py`):** Stratified 80/20 train-test split (`800` train / `200` test) wrapped in a Scikit-learn `ColumnTransformer` + `Pipeline` (median/mode imputation, `StandardScaler` for numerical features, `OneHotEncoder(handle_unknown="ignore")` for categorical features) to prevent data leakage.
+2. **Multi-Model Training & Selection:** Trains and evaluates **Logistic Regression**, **Random Forest**, and **Decision Tree** classifiers with `class_weight="balanced"` to address the dataset's 70/30 class imbalance.
+3. **Prediction Intelligence (`src/prediction.py` & `src/risk_scoring.py`):** Validates incoming applicant inputs against `feature_schema.json`, gracefully imputes missing fields with warnings, rejects invalid types, and maps predicted probabilities to a transparent `0–100` risk score and risk tier.
+4. **Explainable AI (`src/explainability.py`):** Uses `shap.LinearExplainer` (for Logistic Regression) and `shap.TreeExplainer` (for tree models) to break down *why* an applicant received their exact score, alongside global feature importance.
+5. **Interactive 4-Tab Streamlit Studio (`app/streamlit_app.py`):** Combines applicant assessment, live multi-model comparison, dataset/app analytics, SQLite history (`src/database.py`), and ReportLab PDF generation (`src/pdf_report.py`).
 
-## Documented Limitations
-- **Small Historical Dataset:** 1,000 records from 1994 Germany (Deutsche Marks, DM).
-- **Uncalibrated Probabilities:** `class_weight='balanced'` shifts raw probabilities upward; they are not calibrated default rates.
-- **Fairness & Selection Bias:** SHAP exposes demographic attributes (`personal_status`, `foreign_worker`, `age_years`) and historical selection bias; explanations do not prove fairness or causation.
+---
 
-## Quickstart
-```bash
-pip install -r requirements.txt
-python tests/test_crediscore.py
-streamlit run app/streamlit_app.py
-```
+## ✨ Key Features (All 10 Implemented)
+
+1. **Applicant Information Form:** Structured 3-column Streamlit UI aligned with all 20 dataset features (loan details, credit history, employment & applicant profile).
+2. **Credit Risk Classification:** Classifies applicants into `Good Credit Risk (0)` or `Bad Credit Risk (1)`.
+3. **Prototype Risk Score (0–100):** Computed as `round(P(Bad Risk) × 100, 1)` where **lower = lower estimated risk** and **higher = higher estimated risk**.
+4. **Transparent Risk Categories:**
+   * 🟢 **Low Risk:** `Score < 35.0`
+   * 🟠 **Medium Risk:** `35.0 <= Score < 65.0`
+   * 🔴 **High Risk:** `Score >= 65.0`
+5. **Multiple ML Model Comparison:** Compare **Logistic Regression**, **Random Forest**, and **Decision Tree** on both unseen test metrics and the current applicant in real time.
+6. **Prediction Explainability (XAI):** Local **SHAP** bar charts highlighting features pushing estimated risk up (red) or down (green) for each applicant.
+7. **Loan Risk Assessment Report:** Displays score, risk tier, decision rule, model used, and top-8 SHAP drivers.
+8. **Analytics Dashboard:** Visualizes dataset class distribution, test-set performance, and logged application risk trends.
+9. **Prediction History (SQLite):** Persists timestamps, applicant inputs, predicted labels, risk scores, risk categories, and models used in `database/predictions.db`.
+10. **One-Click PDF Export (ReportLab):** Downloads a formatted applicant-level credit risk report (`.pdf`) containing the prediction summary, SHAP factors, submitted inputs, and disclaimers.
+
+---
+
+## 📊 Model Evaluation Results (Unseen Test Set, n = 200)
+
+Evaluated on a stratified holdout test set (`140` Good Risk, `60` Bad Risk):
+
+| Model | Accuracy | Precision (Bad) | Recall (Bad) | F1-Score | ROC-AUC | TN | FP | FN | TP |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **Logistic Regression (Selected Default)** | **0.7500** | **0.5581** | **0.8000** | **0.6575** | **0.8085** | 102 | 38 | **12** | **48** |
+| **Random Forest** | 0.7400 | 0.5541 | 0.6833 | 0.6119 | 0.7954 | 107 | 33 | 19 | 41 |
+| **Decision Tree** | 0.5850 | 0.3945 | 0.7167 | 0.5089 | 0.6365 | 74 | 66 | 17 | 43 |
+
+**Why Logistic Regression Was Selected as Default:**
+* Outperformed both tree-based models across **every evaluation metric** on unseen test data (`0.8085` ROC-AUC, `0.6575` F1-Score).
+* Minimized costly **False Negatives** (missed Bad Risk applicants), catching **48 out of 60** risky profiles (only 12 missed) compared to 19 missed by Random Forest.
+* Generalized better on the small 800-row training set with 61 one-hot encoded features, resisting the overfitting observed in deeper tree ensembles.
+
+---
+
+## 🛠️ Tech Stack
+
+* **Machine Learning & Data:** Python, Scikit-learn, Pandas, NumPy, Joblib
+* **Explainable AI (XAI):** SHAP (`LinearExplainer`, `TreeExplainer`)
+* **Web Application & Visualisation:** Streamlit, Matplotlib, Seaborn
+* **Persistence & Reporting:** SQLite3, ReportLab (PDF generation)
+* **Deployment:** Streamlit Community Cloud
+
+---
+
+## 📂 Project Structure
+
+```text
+CrediScoreAI/
+├── app/
+│   └── streamlit_app.py        # 4-tab interactive Streamlit application
+├── assets/
+│   └── visualisations/         # Saved EDA, Confusion Matrix, ROC, and SHAP plots
+├── database/
+│   └── predictions.db          # Auto-created SQLite database for prediction history
+├── dataset/
+│   ├── raw/                    # Verified UCI German Credit CSV
+│   └── processed/              # Leak-free stratified X_train/X_test/y_train/y_test CSVs
+├── models/
+│   └── saved_models/           # Trained .joblib pipelines & feature_schema.json
+├── notebooks/                  # Phase 1–6 Colab development & evaluation notebooks
+├── reports/
+│   ├── evaluation/             # Saved test_evaluation_metrics.json
+│   └── applicant_reports/      # Exported sample PDF reports
+├── src/
+│   ├── preprocessing.py        # Leak-free ColumnTransformer builder
+│   ├── risk_scoring.py         # 0–100 risk score & threshold categorization logic
+│   ├── prediction.py           # Unified prediction engine & schema validation
+│   ├── explainability.py       # Global feature importance & local SHAP explainer
+│   ├── database.py             # SQLite prediction history manager
+│   └── pdf_report.py           # ReportLab PDF assessment generator
+├── tests/
+│   └── test_crediscore.py      # Automated 8-point end-to-end verification suite
+├── requirements.txt
+└── README.md
