@@ -5,6 +5,7 @@ Uses ReportLab to export an applicant-level credit risk assessment report as PDF
 
 from io import BytesIO
 from datetime import datetime
+from xml.sax.saxutils import escape
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
@@ -16,8 +17,16 @@ def generate_assessment_pdf(
     applicant_inputs: dict,
     prediction_result: dict,
     explanation_result: dict,
+    plain_factors: list | None = None,
 ) -> bytes:
-    """Generates a structured PDF credit risk assessment report and returns raw PDF bytes."""
+    """
+    Generates a structured PDF credit risk assessment report and returns raw PDF bytes.
+
+    plain_factors (optional): plain-language versions of explanation_result["top_factors"],
+    in the same order, each a dict with a "title" key. When given, the SHAP table gains a
+    readable description column and a short "How to read this report" section is added.
+    When omitted, the report is identical to the original layout.
+    """
     buffer = BytesIO()
     doc = SimpleDocTemplate(
         buffer,
@@ -76,15 +85,30 @@ def generate_assessment_pdf(
 
     # Section 2: Top SHAP Factors
     story.append(Paragraph("2. Key Factors Influencing This Prediction (SHAP)", h2_style))
-    shap_rows = [["Feature", "SHAP Impact", "Effect on Risk"]]
-    for item in explanation_result.get("top_factors", [])[:8]:
-        sign = "+" if item["shap_value"] >= 0 else ""
-        shap_rows.append([
-            str(item["feature"]),
-            f"{sign}{item['shap_value']:.4f}",
-            item["direction"],
-        ])
-    shap_table = Table(shap_rows, colWidths=[3.7 * inch, 1.3 * inch, 1.7 * inch])
+    cell_style = ParagraphStyle("Cell", parent=styles["Normal"], fontSize=8.5, leading=10.5)
+    top_factors = explanation_result.get("top_factors", [])[:8]
+    if plain_factors:
+        shap_rows = [["What it means", "Model feature", "SHAP Impact", "Effect on Risk"]]
+        for item, plain in zip(top_factors, plain_factors):
+            sign = "+" if item["shap_value"] >= 0 else ""
+            shap_rows.append([
+                Paragraph(escape(str(plain["title"])), cell_style),
+                Paragraph(escape(str(item["feature"])), cell_style),
+                f"{sign}{item['shap_value']:.4f}",
+                item["direction"],
+            ])
+        col_widths = [2.3 * inch, 2.1 * inch, 1.0 * inch, 1.3 * inch]
+    else:
+        shap_rows = [["Feature", "SHAP Impact", "Effect on Risk"]]
+        for item in top_factors:
+            sign = "+" if item["shap_value"] >= 0 else ""
+            shap_rows.append([
+                str(item["feature"]),
+                f"{sign}{item['shap_value']:.4f}",
+                item["direction"],
+            ])
+        col_widths = [3.7 * inch, 1.3 * inch, 1.7 * inch]
+    shap_table = Table(shap_rows, colWidths=col_widths)
     shap_table.setStyle(
         TableStyle([
             ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#1d4ed8")),
@@ -93,9 +117,20 @@ def generate_assessment_pdf(
             ("GRID", (0, 0), (-1, -1), 0.5, colors.HexColor("#d1d5db")),
             ("PADDING", (0, 0), (-1, -1), 5),
             ("FONTSIZE", (0, 1), (-1, -1), 8.5),
+            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ])
     )
     story.append(shap_table)
+    if plain_factors:
+        story.append(Spacer(1, 6))
+        story.append(Paragraph(
+            "<b>How to read this report:</b> The risk score runs from 0 to 100; higher means the "
+            "model estimates more risk. Low Risk is below 35, Medium Risk is 35 to below 65, and "
+            "High Risk is 65 or above (prototype thresholds). Positive SHAP impacts pushed this "
+            "model's risk estimate up and negative impacts pushed it down, compared with an "
+            "average applicant in the training data.",
+            note_style,
+        ))
 
     # Section 3: Applicant Input Summary
     story.append(Paragraph("3. Applicant Input Summary", h2_style))
