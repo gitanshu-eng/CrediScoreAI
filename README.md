@@ -21,7 +21,24 @@ Most credit scoring tutorials stop at printing an accuracy score in a notebook. 
 2. **Multi-Model Training & Selection:** Trains and evaluates **Logistic Regression**, **Random Forest**, and **Decision Tree** classifiers with `class_weight="balanced"` to address the dataset's 70/30 class imbalance.
 3. **Prediction Intelligence (`src/prediction.py` & `src/risk_scoring.py`):** Validates incoming applicant inputs against `feature_schema.json`, gracefully imputes missing fields with warnings, rejects invalid types, and maps predicted probabilities to a transparent `0–100` risk score and risk tier.
 4. **Explainable AI (`src/explainability.py`):** Uses `shap.LinearExplainer` (for Logistic Regression) and `shap.TreeExplainer` (for tree models) to break down *why* an applicant received their exact score, alongside global feature importance.
-5. **Interactive 4-Tab Streamlit Studio (`app/streamlit_app.py`):** Combines applicant assessment, live multi-model comparison, dataset/app analytics, SQLite history (`src/database.py`), and ReportLab PDF generation (`src/pdf_report.py`).
+5. **Beginner-Friendly Streamlit App (`app/streamlit_app.py` + `app/ui/`):** A six-page product interface (Home, Start Assessment, Risk Analysis, Explore AI Models, Assessment History, Model Insights) built on the same backend, with SQLite history (`src/database.py`) and ReportLab PDF generation (`src/pdf_report.py`).
+
+---
+
+## 🧭 Beginner-Friendly Interface
+
+The app is designed so someone with no Machine Learning or finance background can use it:
+
+| Page | What it does |
+|---|---|
+| **Home** | Explains the project in plain language, shows a six-step "How it works" flow, and offers *Start New Assessment*, *Try Sample Applicant* and *Explore How AI Works*. |
+| **Start Assessment** | A guided 4-step form (Loan Details → Financial Background → Applicant Profile → Review & Analyze) covering all 20 original features, with tooltips for every field. Three fictional sample applicants can be loaded and edited. |
+| **Risk Analysis** | Score gauge, risk category, predicted class and model used, with a dynamic plain-language explanation. SHAP factors appear as readable cards ("raised" vs "lowered" the risk estimate); the original technical SHAP chart is kept under *View Technical SHAP Explanation*. |
+| **Explore AI Models** | Explains each model simply and compares all three on the current or a sample applicant, alongside their test metrics (with tooltips). |
+| **Assessment History** | Readable assessment cards with risk-category and model filters. A stored assessment can be reopened or re-exported as a PDF only when re-running its stored inputs reproduces the stored score exactly. |
+| **Model Insights** | Dataset overview, model performance, metric explanations and model limitations. |
+
+The plain-language layer is presentation only: inputs, the risk score formula, risk category thresholds and the classification threshold are unchanged. `tests/test_ui_layer.py` checks this.
 
 ---
 
@@ -75,7 +92,14 @@ Evaluated on a stratified holdout test set (`140` Good Risk, `60` Bad Risk):
 ```text
 CrediScoreAI/
 ├── app/
-│   └── streamlit_app.py        # 4-tab interactive Streamlit application
+│   ├── streamlit_app.py        # Entry point: page setup & six-page navigation
+│   └── ui/
+│       ├── content.py          # Plain-language labels, tooltips & SHAP translations
+│       ├── samples.py          # Fictional sample applicants
+│       ├── state.py            # Wizard state & single assessment entry point
+│       ├── resources.py        # Cached models, explainers, data & database
+│       ├── theme.py            # Dark fintech theme, gauge & card components
+│       └── pages/              # home, assessment, analysis, models, history, insights
 ├── assets/
 │   └── visualisations/         # Saved EDA, Confusion Matrix, ROC, and SHAP plots
 ├── database/
@@ -97,6 +121,20 @@ CrediScoreAI/
 │   ├── database.py             # SQLite prediction history manager
 │   └── pdf_report.py           # ReportLab PDF assessment generator
 ├── tests/
-│   └── test_crediscore.py      # Automated 8-point end-to-end verification suite
+│   ├── test_crediscore.py      # Automated 8-point end-to-end verification suite
+│   └── test_ui_layer.py        # UI layer checks + headless Streamlit end-to-end flow
+├── .streamlit/config.toml      # App theme
 ├── requirements.txt
 └── README.md
+
+---
+
+## ✅ Running the Tests
+
+```bash
+python tests/test_crediscore.py
+```
+
+```bash
+python tests/test_ui_layer.py
+```
