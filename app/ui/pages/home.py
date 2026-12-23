@@ -11,7 +11,7 @@ WORKFLOW = [
     ("form", "Enter details", "Applicant enters financial information in a short guided form."),
     ("shield", "Check the data", "The system validates the answers and prepares them for the model."),
     ("cpu", "AI analysis", "Machine learning models analyse the applicant's profile."),
-    ("gauge", "Risk score", "The system generates a prototype risk score from 0 to 100."),
+    ("gauge", "Credit score", "The system generates a CIBIL-style credit score from 300 to 900."),
     ("search", "Explain why", "Explainable AI identifies the factors behind the result."),
     ("file", "Get the report", "You receive an assessment report you can download as a PDF."),
 ]
@@ -52,8 +52,8 @@ def render():
     with right:
         st.subheader("What you get")
         st.markdown(
-            "- A **risk score from 0 to 100**, where higher means more estimated risk\n"
-            "- A **Low, Medium or High Risk** category\n"
+            "- A **CIBIL-style credit score from 300 to 900**, where higher means lower estimated risk\n"
+            "- A **Prime, Near-Prime or Sub-Prime** risk band\n"
             "- A **plain-language explanation** of the factors behind the result\n"
             "- A side-by-side view of **three AI models** and a **PDF report**"
         )

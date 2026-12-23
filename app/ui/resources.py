@@ -18,7 +18,6 @@ from src.database import PredictionDatabase
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MODELS_DIR = os.path.join(PROJECT_ROOT, "models/saved_models")
-RAW_CSV_PATH = os.path.join(PROJECT_ROOT, "dataset/raw/german_credit_raw.csv")
 TRAIN_CSV_PATH = os.path.join(PROJECT_ROOT, "dataset/processed/X_train.csv")
 TEST_CSV_PATH = os.path.join(PROJECT_ROOT, "dataset/processed/X_test.csv")
 EVAL_JSON_PATH = os.path.join(PROJECT_ROOT, "reports/evaluation/test_evaluation_metrics.json")
@@ -31,26 +30,16 @@ def load_resources():
     X_train = pd.read_csv(TRAIN_CSV_PATH, keep_default_na=False)
     y_train = pd.read_csv(os.path.join(PROJECT_ROOT, 'dataset/processed/y_train.csv'))['risk_target']
 
-    # Verify saved models match the server's scikit-learn version; re-fit in ~1s if mismatched
+    # Verify saved models load with the server's scikit-learn version; if not, re-fit them
+    # (~1s) with the project's original hyperparameters and the schema's category order,
+    # which reproduces the saved models' behaviour on the localized INR data.
     try:
         for fname in MODEL_REGISTRY.values():
             joblib.load(os.path.join(MODELS_DIR, fname))
     except Exception:
-        from sklearn.pipeline import Pipeline
-        from sklearn.linear_model import LogisticRegression
-        from sklearn.tree import DecisionTreeClassifier
-        from sklearn.ensemble import RandomForestClassifier
-        from src.preprocessing import build_preprocessor
+        from src.training import fit_pipelines, save_pipelines, load_category_order
 
-        clfs = {
-            'logistic_regression.joblib': LogisticRegression(C=0.5, class_weight='balanced', max_iter=1000, random_state=42),
-            'decision_tree.joblib': DecisionTreeClassifier(max_depth=5, min_samples_leaf=10, class_weight='balanced', random_state=42),
-            'random_forest.joblib': RandomForestClassifier(n_estimators=200, max_depth=8, min_samples_leaf=5, class_weight='balanced', random_state=42, n_jobs=-1),
-        }
-        for fname, clf in clfs.items():
-            pipe = Pipeline([('preprocessor', build_preprocessor(True)), ('classifier', clf)])
-            pipe.fit(X_train, y_train)
-            joblib.dump(pipe, os.path.join(MODELS_DIR, fname))
+        save_pipelines(fit_pipelines(X_train, y_train, load_category_order(MODELS_DIR)), MODELS_DIR)
 
     predictor = CreditRiskPredictor(MODELS_DIR)
     explainers = {}
@@ -62,7 +51,13 @@ def load_resources():
 
 @st.cache_data
 def load_dashboard_data():
-    raw_df = pd.read_csv(RAW_CSV_PATH, keep_default_na=False)
+    """Full localized (INR) dataset: the train + test split with its target, 1,000 records."""
+    parts = []
+    for x_name, y_name in (("X_train.csv", "y_train.csv"), ("X_test.csv", "y_test.csv")):
+        X = pd.read_csv(os.path.join(PROJECT_ROOT, "dataset/processed", x_name), keep_default_na=False)
+        X["risk_target"] = pd.read_csv(os.path.join(PROJECT_ROOT, "dataset/processed", y_name))["risk_target"]
+        parts.append(X)
+    raw_df = pd.concat(parts, ignore_index=True)
     with open(EVAL_JSON_PATH, "r") as f:
         eval_metrics = json.load(f)
     return raw_df, eval_metrics

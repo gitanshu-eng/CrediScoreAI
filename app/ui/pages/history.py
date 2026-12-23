@@ -12,7 +12,7 @@ from app.ui import theme, state
 from app.ui.content import ALL_FIELDS, FIELDS, describe_factors, format_value
 from app.ui.resources import load_resources, get_db
 
-CATEGORIES = ["Low Risk", "Medium Risk", "High Risk"]
+CATEGORIES = ["Low Risk (Prime)", "Medium Risk (Near-Prime)", "High Risk (Sub-Prime)"]
 MAX_CARDS = 30
 
 
@@ -28,7 +28,7 @@ def history_card(row) -> str:
     return (
         '<div class="cs-hist">'
         f'<div class="h"><span class="id">Assessment #{int(row["id"])}</span>{theme.risk_badge(row["risk_category"])}</div>'
-        f'<div class="row"><span>Risk Score</span><span>{row["risk_score"]:.1f} / 100</span></div>'
+        f'<div class="row"><span>Credit Score</span><span>{int(row["credit_score"])} / 900</span></div>'
         f'<div class="row"><span>Predicted Class</span><span>{theme.esc(row["predicted_label"])}</span></div>'
         f'<div class="row"><span>Model</span><span>{theme.esc(row["model_used"])}</span></div>'
         f'<div class="row"><span>Date</span><span>{theme.esc(nice_date(row["timestamp"]))}</span></div>'
@@ -52,13 +52,13 @@ def recompute(row) -> dict:
 
     predictor, explainers = load_resources()
     pred = predictor.predict(inputs, model_name=row["model_used"])
-    if abs(pred["risk_score"] - float(row["risk_score"])) > 1e-6 or pred["predicted_label"] != row["predicted_label"]:
+    if pred["credit_score"] != int(row["credit_score"]) or pred["predicted_label"] != row["predicted_label"]:
         return {
             "ok": False,
             "inputs": inputs,
             "reason": (
-                f"Re-running these details today gives a score of {pred['risk_score']} instead of the stored "
-                f"{row['risk_score']:.1f}, so the saved models have changed since this assessment. "
+                f"Re-running these details today gives a score of {pred['credit_score']} instead of the stored "
+                f"{int(row['credit_score'])}, so the saved models have changed since this assessment. "
                 "The original explanation cannot be reproduced exactly, so no report is generated for it."
             ),
         }
@@ -71,7 +71,7 @@ def detail_panel(row) -> None:
     rid = int(row["id"])
     st.markdown(f"#### Assessment #{rid}")
     st.caption(f"{nice_date(row['timestamp'])} · {row['model_used']} · "
-               f"Score {row['risk_score']:.1f} / 100 · {row['risk_category']} · {row['predicted_label']}")
+               f"Credit score {int(row['credit_score'])} / 900 · {row['risk_category']} · {row['predicted_label']}")
 
     result = recompute(row)
     inputs = result.get("inputs")
@@ -118,7 +118,7 @@ def render():
         return
 
     f1, f2 = st.columns(2)
-    cats = f1.pills("Risk category", CATEGORIES, selection_mode="multi", default=CATEGORIES)
+    cats = f1.pills("Risk band", CATEGORIES, selection_mode="multi", default=CATEGORIES)
     models = f2.pills("ML model", list(MODEL_REGISTRY.keys()), selection_mode="multi",
                       default=list(MODEL_REGISTRY.keys()))
     view = hist[hist["risk_category"].isin(cats or []) & hist["model_used"].isin(models or [])]
@@ -137,9 +137,9 @@ def render():
         st.write("")
 
     with st.expander("Table view", icon=":material/table:"):
-        table = view[["id", "timestamp", "model_used", "risk_score", "risk_category", "predicted_label"]].rename(columns={
-            "id": "Assessment ID", "timestamp": "Date", "model_used": "Model Used", "risk_score": "Risk Score",
-            "risk_category": "Risk Category", "predicted_label": "Predicted Class",
+        table = view[["id", "timestamp", "model_used", "credit_score", "risk_category", "predicted_label"]].rename(columns={
+            "id": "Assessment ID", "timestamp": "Date", "model_used": "Model Used", "credit_score": "Credit Score",
+            "risk_category": "Risk Band", "predicted_label": "Predicted Class",
         })
         table["Date"] = table["Date"].map(nice_date)
         st.dataframe(table, hide_index=True, width="stretch")

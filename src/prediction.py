@@ -11,7 +11,7 @@ import numpy as np
 import pandas as pd
 
 from src.risk_scoring import (
-    calculate_risk_score,
+    calculate_credit_score,
     classify_risk_category,
     SCORE_DISCLAIMER,
 )
@@ -101,7 +101,7 @@ class CreditRiskPredictor:
         return pd.DataFrame([cleaned], columns=self.all_cols), warnings_list
 
     def predict(self, applicant_data: dict, model_name: str = DEFAULT_MODEL) -> dict:
-        """Runs end-to-end validation, probability prediction, risk scoring, and categorization."""
+        """Runs end-to-end validation, probability prediction, 300–900 credit scoring, and risk banding."""
         input_df, warnings_list = self.validate_and_prepare_input(applicant_data)
         pipe = self.load_model(model_name)
 
@@ -111,16 +111,17 @@ class CreditRiskPredictor:
         else:
             bad_risk_prob = float(pred_class)
 
-        risk_score = calculate_risk_score(bad_risk_prob)
-        cat_info = classify_risk_category(risk_score)
+        credit_score = calculate_credit_score(bad_risk_prob)
+        cat_info = classify_risk_category(credit_score)
 
         return {
             "model_used": model_name,
             "predicted_class": pred_class,
             "predicted_label": "Bad Credit Risk" if pred_class == 1 else "Good Credit Risk",
             "bad_risk_probability": round(bad_risk_prob, 4),
-            "risk_score": risk_score,
+            "credit_score": credit_score,
             "risk_category": cat_info["category"],
+            "risk_tier": cat_info["tier"],
             "risk_color": cat_info["color"],
             "threshold_rule": cat_info["threshold_rule"],
             "interpretation": cat_info["interpretation"],

@@ -31,16 +31,23 @@ CATEGORICAL_FEATURES = [
     "housing",
     "job",
     "own_telephone",
-    "foreign_worker",
+    "residency_status",
 ]
 
 
-def build_preprocessor(scale_numerical: bool = True) -> ColumnTransformer:
+def build_preprocessor(scale_numerical: bool = True, categories: dict | None = None) -> ColumnTransformer:
     """
     Creates an unfitted ColumnTransformer:
     - Numerical: Median imputation + optional StandardScaler
     - Categorical: Most-frequent imputation + OneHotEncoder (dense output for SHAP)
+
+    categories (optional): {feature: [ordered labels]} from feature_schema.json. Fixing the
+    order keeps one-hot columns in the same positions as the original (alphabetical German)
+    labels, so models refit on the localized INR data are identical to the originals.
     """
+    encoder_categories = (
+        [list(categories[c]) for c in CATEGORICAL_FEATURES] if categories else "auto"
+    )
     num_steps = [("imputer", SimpleImputer(strategy="median"))]
     if scale_numerical:
         num_steps.append(("scaler", StandardScaler()))
@@ -52,7 +59,7 @@ def build_preprocessor(scale_numerical: bool = True) -> ColumnTransformer:
             ("imputer", SimpleImputer(strategy="most_frequent")),
             (
                 "encoder",
-                OneHotEncoder(handle_unknown="ignore", sparse_output=False),
+                OneHotEncoder(categories=encoder_categories, handle_unknown="ignore", sparse_output=False),
             ),
         ]
     )

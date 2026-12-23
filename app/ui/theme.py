@@ -13,7 +13,7 @@ import html
 
 import streamlit as st
 
-from src.risk_scoring import LOW_RISK_MAX, MEDIUM_RISK_MAX
+from src.risk_scoring import SCORE_MIN, SCORE_MAX, SCORE_SPAN, NEAR_PRIME_MIN, PRIME_MIN
 
 BLUE = "#338ced"
 GOOD = "#0aac23"
@@ -30,7 +30,11 @@ MODEL_COLORS = {
     "Decision Tree": "#00a888",
 }
 
-CATEGORY_COLORS = {"Low Risk": GOOD, "Medium Risk": WARNING, "High Risk": CRITICAL}
+CATEGORY_COLORS = {
+    "Low Risk (Prime)": GOOD,
+    "Medium Risk (Near-Prime)": WARNING,
+    "High Risk (Sub-Prime)": CRITICAL,
+}
 
 ICONS = {
     "form": '<path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/>',
@@ -195,26 +199,31 @@ def risk_badge(category: str) -> str:
     return f'<span class="cs-badge" style="color:{color}"><i></i>{esc(category)}</span>'
 
 
+def _pct(score: float) -> float:
+    return (float(score) - SCORE_MIN) / SCORE_SPAN * 100
+
+
 def score_gauge(score: float) -> str:
-    """Horizontal gauge with the prototype Low / Medium / High bands and a marker."""
-    low_w, med_w = LOW_RISK_MAX, MEDIUM_RISK_MAX - LOW_RISK_MAX
-    high_w = 100 - MEDIUM_RISK_MAX
-    pos = max(0.0, min(100.0, float(score)))
+    """Horizontal 300–900 gauge: Sub-Prime (red) → Near-Prime (amber) → Prime (green), with a marker."""
+    high_w = _pct(NEAR_PRIME_MIN)
+    med_w = _pct(PRIME_MIN) - high_w
+    low_w = 100 - _pct(PRIME_MIN)
+    pos = max(0.0, min(100.0, _pct(score)))
     return (
         '<div class="cs-gauge">'
         '<div class="cs-gauge-track">'
-        f'<div class="z" style="width:{low_w}%;background:rgba(10,172,35,0.55)"></div>'
-        f'<div class="z" style="width:{med_w}%;background:rgba(251,179,21,0.55)"></div>'
         f'<div class="z" style="width:{high_w}%;background:rgba(220,60,61,0.6)"></div>'
-        f'<div class="cs-gauge-marker" style="left:{pos}%" title="Score {pos}"></div>'
+        f'<div class="z" style="width:{med_w}%;background:rgba(251,179,21,0.55)"></div>'
+        f'<div class="z" style="width:{low_w}%;background:rgba(10,172,35,0.55)"></div>'
+        f'<div class="cs-gauge-marker" style="left:{pos}%" title="Score {score}"></div>'
         '</div>'
         '<div class="cs-gauge-labels">'
-        f'<span style="left:0">0</span><span style="left:{LOW_RISK_MAX}%">{LOW_RISK_MAX:g}</span>'
-        f'<span style="left:{MEDIUM_RISK_MAX}%">{MEDIUM_RISK_MAX:g}</span><span style="left:100%">100</span>'
+        f'<span style="left:0">{SCORE_MIN}</span><span style="left:{high_w}%">{NEAR_PRIME_MIN}</span>'
+        f'<span style="left:{_pct(PRIME_MIN)}%">{PRIME_MIN}</span><span style="left:100%">{SCORE_MAX}</span>'
         '</div>'
         '<div class="cs-gauge-bands">'
-        f'<div style="width:{low_w}%">Low</div><div style="width:{med_w}%">Medium</div>'
-        f'<div style="width:{high_w}%">High</div>'
+        f'<div style="width:{high_w}%">High Risk · Sub-Prime</div><div style="width:{med_w}%">Medium · Near-Prime</div>'
+        f'<div style="width:{low_w}%">Low · Prime</div>'
         '</div></div>'
     )
 

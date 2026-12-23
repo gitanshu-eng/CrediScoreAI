@@ -1,51 +1,68 @@
 """
-CrediScore AI — Phase 5: Risk Scoring & Categorization Logic
-Converts model Bad-Risk probability into an interpretable 0–100 prototype risk score
-and documented Low / Medium / High risk categories.
+CrediScore AI — CIBIL-style Credit Score (300–900) & Risk Banding
+
+Converts the model's Bad-Risk probability into a 300–900 credit score in the style
+used by Indian credit bureaus (higher score = lower estimated risk), and assigns a
+Prime / Near-Prime / Sub-Prime risk band.
+
+The score is a linear re-expression of an uncalibrated model probability for
+educational purposes. It is not an official CIBIL or RBI credit bureau score.
 """
 
-LOW_RISK_MAX = 35.0      # [0.0, 35.0)  -> Low Risk
-MEDIUM_RISK_MAX = 65.0   # [35.0, 65.0) -> Medium Risk
-                         # [65.0, 100.0] -> High Risk
+SCORE_MIN = 300
+SCORE_MAX = 900
+SCORE_SPAN = SCORE_MAX - SCORE_MIN  # 600
+
+PRIME_MIN = 750        # [750, 900] -> Low Risk (Prime)
+NEAR_PRIME_MIN = 650   # [650, 749] -> Medium Risk (Near-Prime)
+                       # [300, 649] -> High Risk (Sub-Prime)
 
 SCORE_DISCLAIMER = (
-    "Prototype Risk Score (0–100, higher = higher estimated risk). "
-    "Derived from uncalibrated model probabilities for educational purposes only; "
-    "not an official credit score or automated lending decision."
+    "Educational ML prototype adapted from the UCI Credit benchmark into INR (1 DM ≈ ₹50) "
+    "and Indian banking metrics. Not an official CIBIL or RBI credit bureau score."
 )
 
 
-def calculate_risk_score(bad_risk_probability: float) -> float:
-    """Maps probability in [0.0, 1.0] to a 0.0–100.0 risk score (higher = riskier)."""
+def calculate_credit_score(bad_risk_probability: float) -> int:
+    """Maps P(Bad Risk) in [0, 1] to a 300–900 score: 900 - P × 600 (higher = lower risk)."""
     prob = max(0.0, min(1.0, float(bad_risk_probability)))
-    return round(prob * 100.0, 1)
+    score = int(round(SCORE_MAX - prob * SCORE_SPAN))
+    return max(SCORE_MIN, min(SCORE_MAX, score))
 
 
-def classify_risk_category(risk_score: float) -> dict:
+def score_for_probability(probability: float) -> float:
+    """Unrounded score for a probability, e.g. 0.5 -> 600.0 (used to place thresholds on the scale)."""
+    return SCORE_MAX - float(probability) * SCORE_SPAN
+
+
+def classify_risk_category(credit_score: float) -> dict:
     """
-    Assigns Low / Medium / High Risk using documented, transparent thresholds:
-      - Low Risk    : score < 35.0
-      - Medium Risk : 35.0 <= score < 65.0
-      - High Risk   : score >= 65.0
+    Assigns a risk band using documented, transparent thresholds:
+      - Low Risk (Prime)          : 750 – 900
+      - Medium Risk (Near-Prime)  : 650 – 749
+      - High Risk (Sub-Prime)     : 300 – 649
     """
-    if risk_score < LOW_RISK_MAX:
+    if credit_score >= PRIME_MIN:
         return {
-            "category": "Low Risk",
+            "category": "Low Risk (Prime)",
+            "tier": "Prime",
             "color": "#2ecc71",
-            "threshold_rule": f"Risk Score < {LOW_RISK_MAX}",
+            "threshold_rule": f"Credit Score {PRIME_MIN}–{SCORE_MAX}",
             "interpretation": "Applicant profile aligns strongly with historical Good Risk records.",
         }
-    elif risk_score < MEDIUM_RISK_MAX:
+    elif credit_score >= NEAR_PRIME_MIN:
         return {
-            "category": "Medium Risk",
+            "category": "Medium Risk (Near-Prime)",
+            "tier": "Near-Prime",
             "color": "#f39c12",
-            "threshold_rule": f"{LOW_RISK_MAX} <= Risk Score < {MEDIUM_RISK_MAX}",
-            "interpretation": "Borderline risk profile near the decision boundary; closer review recommended.",
+            "threshold_rule": f"Credit Score {NEAR_PRIME_MIN}–{PRIME_MIN - 1}",
+            "interpretation": "Profile shows some risk indicators compared to historical data; closer review recommended.",
         }
     else:
         return {
-            "category": "High Risk",
+            "category": "High Risk (Sub-Prime)",
+            "tier": "Sub-Prime",
             "color": "#e74c3c",
-            "threshold_rule": f"Risk Score >= {MEDIUM_RISK_MAX}",
+            "threshold_rule": f"Credit Score {SCORE_MIN}–{NEAR_PRIME_MIN - 1}",
             "interpretation": "Applicant profile shows elevated risk indicators compared to historical data.",
         }

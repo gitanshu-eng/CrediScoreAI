@@ -83,7 +83,7 @@ def render():
     # --- Dataset overview --------------------------------------------------
     st.subheader("Dataset overview")
     c = st.columns(4)
-    c[0].markdown(stat("Dataset", "UCI Statlog", "German Credit Data (1994)"), unsafe_allow_html=True)
+    c[0].markdown(stat("Dataset", "UCI Statlog", "Credit benchmark, adapted to INR"), unsafe_allow_html=True)
     c[1].markdown(stat("Records", f"{len(raw_df):,}", "Historical loan applicants"), unsafe_allow_html=True)
     c[2].markdown(stat("Features", n_features, "Inputs used by every model"), unsafe_allow_html=True)
     c[3].markdown(stat("Train / Test split", f"{split['train']} / {split['test']}", "Stratified 80 / 20 split"),
@@ -138,7 +138,8 @@ def render():
     st.subheader("Assessments run in this app")
     hist = get_db().get_history(limit=500)
     if len(hist) > 0:
-        counts = hist["risk_category"].value_counts().reindex(["Low Risk", "Medium Risk", "High Risk"], fill_value=0)
+        counts = hist["risk_category"].value_counts().reindex(
+            ["Low Risk (Prime)", "Medium Risk (Near-Prime)", "High Risk (Sub-Prime)"], fill_value=0)
         u = st.columns(4)
         u[0].markdown(stat("Saved assessments", len(hist)), unsafe_allow_html=True)
         for col, (cat, n) in zip(u[1:], counts.items()):

@@ -5,7 +5,7 @@ import pandas as pd
 import streamlit as st
 
 from src.pdf_report import generate_assessment_pdf
-from src.risk_scoring import LOW_RISK_MAX, MEDIUM_RISK_MAX
+from src.risk_scoring import SCORE_MIN, SCORE_MAX, NEAR_PRIME_MIN, PRIME_MIN
 from app.ui import theme, state
 from app.ui.content import SHAP_PRIMER, describe_factors, result_summary
 from app.ui.resources import load_resources
@@ -70,13 +70,13 @@ def render():
     category = pred["risk_category"]
     with st.container(border=True):
         theme.md(
-            '<div class="cs-eyebrow">Prototype Risk Score</div>'
+            '<div class="cs-eyebrow">CIBIL-Style Credit Score (300–900)</div>'
             f'<div style="display:flex;align-items:center;gap:1rem;flex-wrap:wrap">'
-            f'<div class="cs-score">{pred["risk_score"]}<span> / 100</span></div>{theme.risk_badge(category)}</div>'
-            + theme.score_gauge(pred["risk_score"])
+            f'<div class="cs-score">{pred["credit_score"]}<span> / {SCORE_MAX}</span></div>{theme.risk_badge(category)}</div>'
+            + theme.score_gauge(pred["credit_score"])
             + theme.key_values([
-                ("Risk Score", f'{pred["risk_score"]} / 100'),
-                ("Risk Category", theme.esc(category)),
+                ("Credit Score", f'{pred["credit_score"]} / {SCORE_MAX}'),
+                ("Risk Band", theme.esc(category)),
                 ("Predicted Class", theme.esc(pred["predicted_label"])),
                 ("Model Used", theme.esc(pred["model_used"])),
             ])
@@ -92,17 +92,18 @@ def render():
     st.subheader("What does the score mean?")
     c1, c2 = st.columns([1.2, 1])
     with c1:
-        st.write("A higher prototype risk score indicates that the model estimates greater credit risk "
-                 "based on the applicant's input profile.")
-        st.write("The score is the model's bad-risk estimate shown on a 0–100 scale. It is not a "
-                 "calibrated real-world probability of default, and it is not an official credit score.")
+        st.write("Like a CIBIL score, a higher score is better: it means the model estimates lower credit "
+                 "risk based on the applicant's input profile.")
+        st.write(f"The score re-expresses the model's bad-risk estimate on a {SCORE_MIN}–{SCORE_MAX} scale "
+                 f"(score = {SCORE_MAX} − estimate × 600). It is not an official CIBIL or RBI credit bureau "
+                 "score, and it is not a calibrated real-world probability of default.")
     with c2:
         theme.md(
             '<div class="cs-card">'
-            '<div class="cs-eyebrow">Prototype-specific thresholds</div>'
-            f'<p style="margin:.3rem 0">{theme.risk_badge("Low Risk")} &nbsp;Score below {LOW_RISK_MAX:g}</p>'
-            f'<p style="margin:.3rem 0">{theme.risk_badge("Medium Risk")} &nbsp;Score from {LOW_RISK_MAX:g} to below {MEDIUM_RISK_MAX:g}</p>'
-            f'<p style="margin:.3rem 0">{theme.risk_badge("High Risk")} &nbsp;Score of {MEDIUM_RISK_MAX:g} or above</p>'
+            '<div class="cs-eyebrow">Prototype risk bands</div>'
+            f'<p style="margin:.3rem 0">{theme.risk_badge("Low Risk (Prime)")} &nbsp;{PRIME_MIN} – {SCORE_MAX}</p>'
+            f'<p style="margin:.3rem 0">{theme.risk_badge("Medium Risk (Near-Prime)")} &nbsp;{NEAR_PRIME_MIN} – {PRIME_MIN - 1}</p>'
+            f'<p style="margin:.3rem 0">{theme.risk_badge("High Risk (Sub-Prime)")} &nbsp;{SCORE_MIN} – {NEAR_PRIME_MIN - 1}</p>'
             '</div>'
         )
 
@@ -138,7 +139,7 @@ def render():
                      column_config={"shap_value": st.column_config.NumberColumn("shap_value", format="%.4f")})
         st.caption(f"Explainer: {exp['explainer_type']} · Base value (expected model output): {exp['base_value']} · "
                    f"Raw bad-risk estimate: {pred['bad_risk_probability']} (uncalibrated) · "
-                   f"Category rule: {pred['threshold_rule']}")
+                   f"Band rule: {pred['threshold_rule']}")
         st.caption(exp["limitation_note"])
 
     # --- Actions -------------------------------------------------------------
@@ -149,7 +150,7 @@ def render():
         st.download_button(
             "Download Assessment Report",
             data=pdf_bytes,
-            file_name=f"CrediScoreAI_Report_{category.replace(' ', '_')}.pdf",
+            file_name=f"CrediScoreAI_Report_{pred['credit_score']}_{pred['risk_tier'].replace('-', '')}.pdf",
             mime="application/pdf",
             type="primary",
             icon=":material/download:",
