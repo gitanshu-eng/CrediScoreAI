@@ -5,9 +5,9 @@ import pandas as pd
 import streamlit as st
 
 from src.prediction import MODEL_REGISTRY
-from src.risk_scoring import LOW_RISK_MAX, MEDIUM_RISK_MAX
+from src.risk_scoring import SCORE_MIN, SCORE_MAX, NEAR_PRIME_MIN, PRIME_MIN
 from app.ui import theme, state
-from app.ui.content import MODEL_INFO, METRIC_INFO, DECISION_THRESHOLD
+from app.ui.content import MODEL_INFO, METRIC_INFO, DECISION_SCORE
 from app.ui.resources import load_resources, load_dashboard_data
 from app.ui.samples import SAMPLE_APPLICANTS
 
@@ -24,8 +24,8 @@ def comparison_rows(inputs: dict, eval_metrics: dict) -> pd.DataFrame:
         rows.append({
             "Model": m_name,
             "Predicted Class": r["predicted_label"],
-            "Risk Score": r["risk_score"],
-            "Risk Category": r["risk_category"],
+            "Credit Score": r["credit_score"],
+            "Risk Band": r["risk_category"],
             "Accuracy": m["accuracy"],
             "Precision": m["precision"],
             "Recall": m["recall"],
@@ -41,19 +41,21 @@ def score_chart(df: pd.DataFrame) -> alt.Chart:
     base = alt.Chart(df).encode(
         y=alt.Y("Model:N", sort=domain, title=None, axis=alt.Axis(labelColor=theme.TEXT, labelFontSize=13, labelLimit=220, ticks=False, domain=False)),
     )
-    bars = base.mark_bar(cornerRadiusEnd=4, height=22).encode(
-        x=alt.X("Risk Score:Q", scale=alt.Scale(domain=[0, 100]), title="Prototype risk score (0–100)",
-                axis=alt.Axis(values=[0, 35, 50, 65, 100], labelColor=theme.MUTED, titleColor=theme.MUTED,
-                              gridColor="#22304d", domain=False)),
+    bars = base.mark_bar(cornerRadiusEnd=4, height=22, clip=True).encode(
+        x=alt.X("Credit Score:Q", scale=alt.Scale(domain=[SCORE_MIN, SCORE_MAX], zero=False),
+                title="CIBIL-style credit score (300–900, higher = lower risk)",
+                axis=alt.Axis(values=[SCORE_MIN, DECISION_SCORE, NEAR_PRIME_MIN, PRIME_MIN, SCORE_MAX],
+                              labelColor=theme.MUTED, titleColor=theme.MUTED, gridColor="#22304d", domain=False)),
+        x2=alt.datum(SCORE_MIN),
         color=alt.Color("Model:N", scale=alt.Scale(domain=domain, range=rng), legend=None),
-        tooltip=["Model", "Risk Score", "Risk Category", "Predicted Class"],
+        tooltip=["Model", "Credit Score", "Risk Band", "Predicted Class"],
     )
     labels = base.mark_text(align="left", dx=6, color=theme.TEXT, fontSize=12).encode(
-        x="Risk Score:Q", text=alt.Text("Risk Score:Q", format=".1f"),
+        x="Credit Score:Q", text=alt.Text("Credit Score:Q", format=".0f"),
     )
     rules_df = pd.DataFrame({
-        "x": [LOW_RISK_MAX, DECISION_THRESHOLD * 100, MEDIUM_RISK_MAX],
-        "label": ["Low | Medium", "Class threshold", "Medium | High"],
+        "x": [DECISION_SCORE, NEAR_PRIME_MIN, PRIME_MIN],
+        "label": ["Class threshold", "Sub-Prime | Near-Prime", "Near-Prime | Prime"],
     })
     rules = alt.Chart(rules_df).mark_rule(strokeDash=[4, 4], color=theme.MUTED).encode(
         x="x:Q", tooltip=[alt.Tooltip("label:N", title="Boundary"), alt.Tooltip("x:Q", title="Score")]
@@ -92,8 +94,8 @@ def render():
 
     df = comparison_rows(inputs, eval_metrics)
     st.altair_chart(score_chart(df), width="stretch")
-    st.caption(f"Dashed lines mark the risk-category boundaries ({LOW_RISK_MAX:g} and {MEDIUM_RISK_MAX:g}) "
-               f"and the score of {DECISION_THRESHOLD * 100:.0f}, above which a model predicts Bad Credit Risk.")
+    st.caption(f"Dashed lines mark the risk-band boundaries ({NEAR_PRIME_MIN} and {PRIME_MIN}) and the score of "
+               f"{DECISION_SCORE:.0f}, below which a model predicts Bad Credit Risk.")
 
     pct = st.column_config.NumberColumn
     st.dataframe(
@@ -101,7 +103,7 @@ def render():
         hide_index=True,
         width="stretch",
         column_config={
-            "Risk Score": pct("Risk Score", help="This model's prototype risk score for the applicant (0–100).", format="%.1f"),
+            "Credit Score": pct("Credit Score", help="This model's CIBIL-style credit score for the applicant (300–900, higher = lower risk).", format="%d"),
             "Predicted Class": st.column_config.TextColumn("Predicted Class", help="Good or Bad Credit Risk, from this model's classification threshold."),
             "Accuracy": pct("Accuracy", help=METRIC_INFO["Accuracy"] + " (unseen test set, n = 200)", format="%.3f"),
             "Precision": pct("Precision", help=METRIC_INFO["Precision"], format="%.3f"),
@@ -110,7 +112,7 @@ def render():
             "ROC-AUC": pct("ROC-AUC", help=METRIC_INFO["ROC-AUC"], format="%.3f"),
         },
     )
-    st.caption("Risk scores are live predictions for the selected applicant. Accuracy, precision, recall, "
+    st.caption("Credit scores are live predictions for the selected applicant. Accuracy, precision, recall, "
                "F1 and ROC-AUC are fixed results from 200 unseen test applicants. Hover a column header for its meaning.")
 
     with st.expander("What do these metrics mean?", icon=":material/help:"):

@@ -1,6 +1,10 @@
 """
 CrediScore AI — Phase 7: SQLite Prediction History Manager (Feature 9)
-Persists applicant inputs, predicted risk category, risk score, and model used.
+Persists applicant inputs (INR schema), predicted risk band, 300–900 credit score, and model used.
+
+Databases created before the India localization stored a 0–100 risk score and DM-based
+inputs. Those rows cannot be shown on the 300–900 scale, so on first use the old table is
+renamed to `prediction_history_legacy_dm` (kept, not deleted) and a fresh table is created.
 """
 
 import os
@@ -21,13 +25,20 @@ class PredictionDatabase:
 
     def _init_table(self):
         with self._connect() as conn:
+            cols = {row[1] for row in conn.execute("PRAGMA table_info(prediction_history)")}
+            if cols and "credit_score" not in cols:
+                existing = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                legacy, n = "prediction_history_legacy_dm", 2
+                while legacy in existing:
+                    legacy, n = f"prediction_history_legacy_dm_{n}", n + 1
+                conn.execute(f"ALTER TABLE prediction_history RENAME TO {legacy}")
             conn.execute("""
                 CREATE TABLE IF NOT EXISTS prediction_history (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
                     timestamp TEXT NOT NULL,
                     model_used TEXT NOT NULL,
                     predicted_label TEXT NOT NULL,
-                    risk_score REAL NOT NULL,
+                    credit_score INTEGER NOT NULL,
                     risk_category TEXT NOT NULL,
                     bad_risk_probability REAL NOT NULL,
                     applicant_inputs_json TEXT NOT NULL
@@ -41,7 +52,7 @@ class PredictionDatabase:
             cur = conn.execute(
                 """
                 INSERT INTO prediction_history (
-                    timestamp, model_used, predicted_label, risk_score,
+                    timestamp, model_used, predicted_label, credit_score,
                     risk_category, bad_risk_probability, applicant_inputs_json
                 ) VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
@@ -49,10 +60,10 @@ class PredictionDatabase:
                     ts,
                     prediction_result["model_used"],
                     prediction_result["predicted_label"],
-                    float(prediction_result["risk_score"]),
+                    int(prediction_result["credit_score"]),
                     prediction_result["risk_category"],
                     float(prediction_result["bad_risk_probability"]),
-                    json.dumps(applicant_inputs),
+                    json.dumps(applicant_inputs, ensure_ascii=False),
                 ),
             )
             conn.commit()

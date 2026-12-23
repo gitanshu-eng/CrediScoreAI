@@ -1,7 +1,8 @@
 """
 CrediScore AI — Phase 8: Automated End-to-End Verification Suite
-Tests model loading, valid/missing/invalid inputs, prediction stability,
-SHAP explainability, SQLite history, and ReportLab PDF export.
+Tests model loading, valid/missing/invalid inputs on the localized Indian (INR) schema,
+the 300–900 CIBIL-style credit score, prediction stability, SHAP explainability,
+SQLite history, and ReportLab PDF export.
 """
 
 import os
@@ -19,6 +20,9 @@ from src.prediction import CreditRiskPredictor, MODEL_REGISTRY
 from src.explainability import CreditRiskExplainer
 from src.database import PredictionDatabase
 from src.pdf_report import generate_assessment_pdf
+from src.risk_scoring import calculate_credit_score, classify_risk_category
+
+RISK_BANDS = {"Low Risk (Prime)", "Medium Risk (Near-Prime)", "High Risk (Sub-Prime)"}
 
 
 def run_all_tests():
@@ -29,6 +33,12 @@ def run_all_tests():
     predictor = CreditRiskPredictor(models_dir)
     sample_valid = X_test.iloc[0].to_dict()
 
+    # The payload must use the localized Indian schema (INR amounts, Indian banking labels).
+    assert "residency_status" in sample_valid and "foreign_worker" not in sample_valid
+    assert sample_valid["checking_status"] in predictor.schema["categorical_features"]["checking_status"]
+    assert "DM" not in "".join(str(v) for v in sample_valid.values())
+    assert predictor.schema["numerical_features"]["credit_amount"]["min"] == 13800.0  # 276 DM × ₹50
+
     # Test 1: Model Loading (all 3 models)
     for m_name in MODEL_REGISTRY.keys():
         pipe = predictor.load_model(m_name)
@@ -37,17 +47,19 @@ def run_all_tests():
 
     # Test 2: Valid Applicant Input
     res = predictor.predict(sample_valid, model_name="Logistic Regression")
-    assert 0.0 <= res["risk_score"] <= 100.0
-    assert res["risk_category"] in {"Low Risk", "Medium Risk", "High Risk"}
+    assert isinstance(res["credit_score"], int) and 300 <= res["credit_score"] <= 900
+    assert res["credit_score"] == calculate_credit_score(res["bad_risk_probability"])
+    assert res["risk_category"] in RISK_BANDS
+    assert res["risk_category"] == classify_risk_category(res["credit_score"])["category"]
     assert len(res["validation_warnings"]) == 0
-    print(f"✅ [2/8] Valid Input Test Passed (Score: {res['risk_score']}, Category: {res['risk_category']})")
+    print(f"✅ [2/8] Valid Input Test Passed (Credit Score: {res['credit_score']} / 900, Band: {res['risk_category']})")
 
     # Test 3: Missing Input Values (Graceful Imputation + Warnings)
     missing_input = sample_valid.copy()
     missing_input["credit_amount"] = None
     missing_input["checking_status"] = ""
     res_miss = predictor.predict(missing_input, model_name="Logistic Regression")
-    assert 0.0 <= res_miss["risk_score"] <= 100.0
+    assert 300 <= res_miss["credit_score"] <= 900
     assert len(res_miss["validation_warnings"]) == 2
     print("✅ [3/8] Missing Input Imputation Test Passed (2 warnings logged, no crash)")
 
@@ -63,7 +75,7 @@ def run_all_tests():
     print("✅ [4/8] Invalid Input Guard Test Passed (ValueError raised cleanly)")
 
     # Test 5: Prediction Stability (Deterministic across repeated runs)
-    scores = [predictor.predict(sample_valid, model_name="Logistic Regression")["risk_score"] for _ in range(5)]
+    scores = [predictor.predict(sample_valid, model_name="Logistic Regression")["credit_score"] for _ in range(5)]
     assert len(set(scores)) == 1, f"Non-deterministic predictions detected: {scores}"
     print(f"✅ [5/8] Prediction Stability Test Passed (5/5 identical scores: {scores[0]})")
 
